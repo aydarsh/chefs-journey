@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="444" viewBox="0 0 318 222">
+ <defs>
+  <linearGradient id="steel" x2="1" y2=".11">
+   <stop stop-color="#cbc4c2"/><stop offset=".18" stop-color="#c1babb"/>
+   <stop offset=".38" stop-color="#d3cbc6"/><stop offset=".56" stop-color="#ede2d7"/>
+   <stop offset=".72" stop-color="#cbc4c3"/><stop offset=".86" stop-color="#c0bbbc"/>
+   <stop offset="1" stop-color="#d8cfc9"/>
+  </linearGradient>
+  <linearGradient id="glaze" x2="0" y2="1">
+   <stop stop-color="#fff5ed" stop-opacity=".18"/>
+   <stop offset=".54" stop-color="#75575a" stop-opacity=".3"/>
+   <stop offset="1" stop-color="#fffefa" stop-opacity=".13"/>
+  </linearGradient>
+  <!-- Leave the illustrated cutting board and knife visible. -->
+  <path id="counter" fill-rule="evenodd" d="M22 2 H296 Q316 2 316 21 V201 Q316 220 296 220 H22 Q2 220 2 201 V21 Q2 2 22 2Z M74 105 Q55 105 55 124 V191 Q55 210 74 210 H244 Q263 210 263 191 V124 Q263 105 244 105Z"/>
+ </defs>
+ <use href="#counter" fill="url(#steel)"/>
+ <use href="#counter" fill="url(#glaze)"/>
+ <path d="M22 2 H296 Q316 2 316 21 V201 Q316 220 296 220 H22 Q2 220 2 201 V21 Q2 2 22 2Z" fill="none" stroke="#fff9ee" stroke-width="2.5"/>
+ <path d="M55 166 V191 Q55 212 74 212 H244 Q264 212 264 191 V165" fill="none" stroke="#462922" stroke-opacity=".18" stroke-width="7"/>
+ <path d="M55 165 V191 Q55 210 74 210 H244 Q263 210 263 191 V165" fill="none" stroke="#462922" stroke-opacity=".25" stroke-width="4"/>
+ <path d="M17 25 H149 M200 44 H303 M193 47 H263 M114 68 H227 M7 81 H106 M39 83 H114 M16 165 H49 M280 172 H308" stroke="#fff7ed" stroke-opacity=".18" stroke-width="1.1"/>
+</svg>
