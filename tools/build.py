@@ -1,5 +1,6 @@
 """Export and check the Android debug APK before replacing the previous build."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +11,52 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist/chefs-journey-debug.apk"
+
+
+def android_tools(godot):
+    executable = Path(shutil.which(godot) or godot).resolve()
+    home = Path.home()
+    if sys.platform == "darwin":
+        data = home / "Library/Application Support/Godot"
+        config = data
+    elif os.name == "nt":
+        data = config = Path(os.environ["APPDATA"]) / "Godot"
+    else:
+        data = Path(os.getenv("XDG_DATA_HOME", home / ".local/share")) / "godot"
+        config = Path(os.getenv("XDG_CONFIG_HOME", home / ".config")) / "godot"
+    folder = executable.parent
+    if folder.name == "MacOS" and folder.parent.name == "Contents":
+        folder = folder.parents[2]
+    if any((folder / marker).is_file() for marker in ("_sc_", "._sc_")):
+        data = config = folder / "editor_data"
+    template = data / "export_templates/4.8.stable/android_debug.apk"
+    sdk = os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT")
+    settings = config / "editor_settings-4.8.tres"
+    if not sdk and settings.is_file():
+        for line in settings.read_text(encoding="utf-8").splitlines():
+            if line.startswith("export/android/android_sdk_path = "):
+                sdk = json.loads(line.split(" = ", 1)[1])
+                break
+    aapt = "aapt2.exe" if os.name == "nt" else "aapt2"
+    return template, Path(sdk) / "build-tools/36.1.0" / aapt if sdk else aapt
+
+
+def prepare_icons(game, godot):
+    # Godot 4.8 consumes themed_icon.xml as icon.xml but leaves a dangling
+    # resource entry. Remove only that entry, keeping the XML for the exporter.
+    template, aapt = android_tools(godot)
+    rules = game.parent / "resources.cfg"
+    rules.write_text("mipmap/themed_icon#remove\n", encoding="utf-8")
+    custom = game.parent / "template.apk"
+    subprocess.run([aapt, "optimize", "--resources-config-path", rules, "-o", custom, template],
+                   check=True, timeout=300)
+    themed = "res/mipmap-anydpi-v26/themed_icon.xml"
+    with zipfile.ZipFile(template) as src, zipfile.ZipFile(custom, "a") as dst:
+        if themed not in dst.namelist():
+            dst.writestr(themed, src.read(themed))
+    with (game / "export_presets.cfg").open("a", encoding="utf-8") as preset:
+        preset.write('\ncustom_template/debug="../template.apk"\n')
+    return aapt
 
 
 def verify(apk):
@@ -33,6 +80,7 @@ def build():
         if 'run/main_scene="res://main.tscn"' not in (game / "project.godot").read_text().splitlines():
             sys.exit("Unexpected main scene")
         command = [os.getenv("GODOT") or "godot", "--headless", "--path", game]
+        aapt = prepare_icons(game, command[0])
         for step in (["--import"], ["--export-debug", "Android", apk]):
             result = subprocess.run(command + step, text=True, errors="replace", timeout=600,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -42,6 +90,12 @@ def build():
             if result.returncode or "ERROR:" in output:
                 sys.exit(f"{step[0]} failed (exit {result.returncode})\n{output}")
         verify(apk)
+        info = subprocess.run([aapt, "dump", "badging", apk], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.PIPE, text=True, timeout=60)
+        if info.returncode or "themed_icon" in info.stderr:
+            sys.exit(f"Android resource check failed: {info.stderr}")
+        if info.stderr:
+            print(info.stderr, file=sys.stderr, end="")
         apk.replace(OUT)
     with OUT.open("rb") as stream:
         print(OUT, hashlib.file_digest(stream, "sha256").hexdigest())
