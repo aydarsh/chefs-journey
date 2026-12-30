@@ -20,6 +20,7 @@ var warned := ""
 var delivery_recovered := false
 var delivery_point := Vector2.ZERO
 var delivery_guard_until := 0
+var next_system_back_ms := 0
 const LocalSave = preload("res://platform/local_save.gd")
 
 var store := LocalSave.new()
@@ -195,6 +196,11 @@ func _notification(what: int) -> void:
 	if not is_node_ready():
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# Collapse duplicate Android requests without delaying the on-screen arrow.
+		var now := Time.get_ticks_msec()
+		if now < next_system_back_ms:
+			return
+		next_system_back_ms = now + 100
 		act("back")
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		hud.chapter_list.cancel()

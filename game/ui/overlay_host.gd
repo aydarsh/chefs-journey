@@ -5,6 +5,7 @@ var morning := preload("res://chapters/05-label/panels.gd").new()
 var trace_panels := preload("res://chapters/04-sauce/panels.gd").new()
 var when_panels := preload("res://chapters/03-portion/panels.gd").new()
 var pear_panels := preload("res://chapters/02-pear/panels.gd").new()
+var about := preload("res://ui/about.gd").new()
 var chapter_list := preload("res://ui/chapter_list.gd").new()
 var profile: Dictionary = {}
 var problem := ""
@@ -127,6 +128,9 @@ func _draw() -> void:
 	exit_drawn = modal in ["exit","reset"]
 
 func compose() -> void:
+	if about.visible:
+		about.draw(self)
+		return
 	render_screen()
 	if state.is_empty():
 		return
@@ -134,7 +138,7 @@ func compose() -> void:
 		music_button()
 
 func music_button() -> void:
-	var r := Rect2(10,10,50,50)
+	var r := Rect2(10,4 if modal in ["tasks","continue"] else 10,50,50)
 	zones.music = r
 	box(r,INK,25)
 	if measuring:
@@ -229,7 +233,13 @@ func compose_panel() -> void:
 		if h<730:
 			welcome = "Я учусь на повара. Сегодня у меня практика в холодном цехе."
 		words(welcome,Rect2(32,y+41,w-64,height-48),INK,15 if h<730 else 17,true)
-		button("start","Начать",Rect2(24,h-80,w-48,58))
+		button("start","Начать",Rect2(24,h-80,w-112,58))
+		info_button(Rect2(w-76,h-77,52,52))
+
+func info_button(rect: Rect2) -> void:
+	zones.about = rect
+	box(rect,INK,26)
+	words("i",rect,WHITE,23)
 
 const FirstLoad = preload("res://ui/props.gd")
 

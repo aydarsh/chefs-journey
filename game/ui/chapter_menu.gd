@@ -102,6 +102,7 @@ static func list_chapters(h) -> void:
 			var start: float = list.HEADER+8+(track-thumb)*list.offset/list.limit
 			h.draw_rect(Rect2(w-9,start,4,thumb),TEAL)
 	h.words("Задания",Rect2(0,0,w,list.HEADER),WHITE,22)
+	h.info_button(Rect2(w-60,4,50,50))
 
 static func exit_panel(h) -> void:
 	var w: float=h.size.x

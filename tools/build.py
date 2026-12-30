@@ -1,4 +1,4 @@
-"""Export and check the Android debug APK before replacing the previous build."""
+"""Export an Android APK. The command line builds only the debug variant."""
 import hashlib
 import json
 import os
@@ -41,10 +41,11 @@ def android_tools(godot):
     return template, Path(sdk) / "build-tools/36.1.0" / aapt if sdk else aapt
 
 
-def prepare_icons(game, godot):
+def prepare_icons(game, godot, variant):
     # Godot 4.8 consumes themed_icon.xml as icon.xml but leaves a dangling
     # resource entry. Remove only that entry, keeping the XML for the exporter.
     template, aapt = android_tools(godot)
+    template = template.with_name(f"android_{variant}.apk")
     rules = game.parent / "resources.cfg"
     rules.write_text("mipmap/themed_icon#remove\n", encoding="utf-8")
     custom = game.parent / "template.apk"
@@ -55,7 +56,7 @@ def prepare_icons(game, godot):
         if themed not in dst.namelist():
             dst.writestr(themed, src.read(themed))
     with (game / "export_presets.cfg").open("a", encoding="utf-8") as preset:
-        preset.write('\ncustom_template/debug="../template.apk"\n')
+        preset.write(f'\ncustom_template/{variant}="../template.apk"\n')
     return aapt
 
 
@@ -70,18 +71,25 @@ def verify(apk):
         sys.exit("Tests or private settings in APK")
 
 
-def build():
-    OUT.parent.mkdir(exist_ok=True)
-    # Keep the temporary APK on the same filesystem for atomic replacement.
-    with tempfile.TemporaryDirectory(dir=OUT.parent) as tmp:
-        game, apk = Path(tmp) / "game", Path(tmp) / "game.apk"
+def export_apk(apk, *, release=False):
+    """Export to a staging path. Release signing belongs to the local publisher."""
+    variant = "release" if release else "debug"
+    with tempfile.TemporaryDirectory(dir=apk.parent) as tmp:
+        game = Path(tmp) / "game"
         ignore = shutil.ignore_patterns(".godot", ".git", "tests", "export_credentials.cfg", "override.cfg")
         shutil.copytree(ROOT / "game", game, ignore=ignore)
         if 'run/main_scene="res://main.tscn"' not in (game / "project.godot").read_text().splitlines():
             sys.exit("Unexpected main scene")
+        if release:
+            preset = game / "export_presets.cfg"
+            lines = preset.read_text(encoding="utf-8").splitlines()
+            if lines.count("package/signed=true") != 1:
+                sys.exit("Unexpected signing settings")
+            lines[lines.index("package/signed=true")] = "package/signed=false"
+            preset.write_text("\n".join(lines) + "\n", encoding="utf-8")
         command = [os.getenv("GODOT") or "godot", "--headless", "--path", game]
-        aapt = prepare_icons(game, command[0])
-        for step in (["--import"], ["--export-debug", "Android", apk]):
+        aapt = prepare_icons(game, command[0], variant)
+        for step in (["--import"], [f"--export-{variant}", "Android", apk]):
             result = subprocess.run(command + step, text=True, errors="replace", timeout=600,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             output = result.stdout
@@ -96,6 +104,13 @@ def build():
             sys.exit(f"Android resource check failed: {info.stderr}")
         if info.stderr:
             print(info.stderr, file=sys.stderr, end="")
+
+
+def build():
+    OUT.parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUT.parent) as tmp:
+        apk = Path(tmp) / "game.apk"
+        export_apk(apk)
         apk.replace(OUT)
     with OUT.open("rb") as stream:
         print(OUT, hashlib.file_digest(stream, "sha256").hexdigest())

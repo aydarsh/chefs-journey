@@ -70,6 +70,9 @@ func _notification(what: int) -> void:
 	# Godot dispatches the inherited notification too.
 
 func _input(event: InputEvent) -> void:
+	if hud.about.visible:
+		hud.about.input_event(hud,event)
+		return
 	if room.mentor_turn>=0:
 		if event.is_action_pressed("ui_cancel"):
 			act("back")
@@ -134,6 +137,9 @@ func restore_camera() -> void:
 	hud.show()
 
 func act(action: String) -> void:
+	if hud.about.visible or action=="about":
+		hud.about.act(hud,action)
+		return
 	if room.mentor_turn>=0:
 		if action in ["back","stop","exit"]:
 			room.mentor_turn = -1.0
